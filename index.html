@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nuclear Physics Interactive Sandbox</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for dashboard icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0c0c10;
+        }
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Glowing utilities */
+        .glow-cyan {
+            box-shadow: 0 0 15px rgba(34, 211, 238, 0.45);
+        }
+        .glow-amber {
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.45);
+        }
+        .tab-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* Custom scrollbars for compact control panels */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f0f15;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+    </style>
+</head>
+<body class="text-zinc-100 h-screen max-h-screen flex flex-col overflow-hidden select-none">
+
+    <!-- Top Nav Navigation Bar (Compact Height 14) -->
+    <header class="h-14 bg-[#111116] border-b border-zinc-800/80 px-4 flex justify-between items-center shrink-0 z-20 shadow-md">
+        <div class="flex items-center gap-2.5">
+            <div class="bg-gradient-to-tr from-amber-500 to-red-600 p-1.5 rounded-lg shadow-inner">
+                <i id="header-atom-icon" class="fa-solid fa-atom text-white text-sm animate-spin" style="animation-duration: 12s;"></i>
+            </div>
+            <div>
+                <h1 class="text-xs md:text-sm font-black tracking-wider bg-gradient-to-r from-zinc-100 via-zinc-200 to-zinc-400 bg-clip-text text-transparent">
+                    NUCLEAR PHYSICS SANDBOX
+                </h1>
+                <p class="text-[8px] text-amber-500 font-extrabold tracking-widest uppercase">Class 12 Interactive Laboratory</p>
+            </div>
+        </div>
+
+        <!-- Tab System Controller -->
+        <nav class="flex bg-zinc-950 p-1 rounded-xl border border-zinc-800/80 gap-1" role="tablist">
+            <button onclick="switchTab('fission')" id="tab-fission" class="tab-btn px-3 py-1 rounded-lg text-[10px] md:text-xs font-bold tracking-wider uppercase flex items-center gap-1 bg-gradient-to-r from-amber-500 to-red-600 text-white shadow-md">
+                <i class="fa-solid fa-burst"></i> Fission
+            </button>
+            <button onclick="switchTab('reactor')" id="tab-reactor" class="tab-btn px-3 py-1 rounded-lg text-[10px] md:text-xs font-bold tracking-wider uppercase flex items-center gap-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
+                <i class="fa-solid fa-circle-nodes"></i> Reactor
+            </button>
+            <button onclick="switchTab('fusion')" id="tab-fusion" class="tab-btn px-3 py-1 rounded-lg text-[10px] md:text-xs font-bold tracking-wider uppercase flex items-center gap-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
+                <i class="fa-solid fa-fire-flame-curved"></i> Fusion
+            </button>
+        </nav>
+    </header>
+
+    <!-- Main Interactive Workspace Layout (Fills exactly 100vh - header - footer) -->
+    <main class="flex-grow flex flex-col lg:flex-row w-full overflow-hidden p-2.5 gap-2.5">
+        
+        <!-- Interactive Visualization Window (Left 2/3) -->
+        <section class="flex-grow lg:w-2/3 flex flex-col bg-[#111116] rounded-xl border border-zinc-800/85 overflow-hidden relative shadow-inner min-h-0">
+            
+            <!-- Real-time Status Floating Badge HUD -->
+            <div class="absolute top-2.5 left-2.5 z-10 flex gap-2 flex-wrap pointer-events-none">
+                <div class="bg-zinc-950/90 backdrop-blur-md px-2.5 py-1 rounded-lg border border-zinc-800 text-[10px] flex items-center gap-1.5">
+                    <span id="canvas-status-indicator" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="canvas-status-text" class="font-bold text-zinc-200 uppercase tracking-wide">CORE ACTIVE</span>
+                </div>
+                <div class="bg-zinc-950/90 backdrop-blur-md px-2.5 py-1 rounded-lg border border-zinc-800 text-[10px] flex items-center gap-2 font-mono">
+                    <span class="text-zinc-500">ACTIVE NEUTRONS:</span>
+                    <span id="active-particle-count" class="text-cyan-400 font-extrabold">0</span>
+                </div>
+            </div>
+
+            <!-- Canvas Physics Engine Window -->
+            <div id="canvas-parent" class="flex-grow w-full h-full relative bg-[#07070a]">
+                <canvas id="physics-canvas" class="absolute inset-0 w-full h-full block cursor-crosshair"></canvas>
+                
+                <!-- Pedagogical Action Prompt Helper -->
+                <div class="absolute bottom-2.5 left-1/2 transform -translate-x-1/2 bg-zinc-950/95 border border-zinc-800 backdrop-blur-md px-3.5 py-1 rounded-full shadow-lg pointer-events-none text-[10px] text-center flex items-center gap-1.5 text-zinc-300" id="interactive-prompt">
+                    <i class="fa-solid fa-circle-info text-amber-500"></i>
+                    <span id="interactive-prompt-text" class="font-medium">Click inside the workspace to fire a Neutron! Adjust the speed slider to see capture probabilities.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Pedagogical Control Sidebar (Right 1/3) -->
+        <aside class="w-full lg:w-80 shrink-0 flex flex-col gap-2.5 overflow-hidden max-h-full">
+            
+            <!-- Dynamic Classroom Theory & Law Panel -->
+            <div class="bg-gradient-to-b from-[#15151e] to-[#111116] p-3 rounded-xl border border-zinc-800 shadow-sm flex flex-col shrink-0">
+                <h2 id="theory-title" class="text-[10px] font-black tracking-widest uppercase text-amber-500 mb-1 flex items-center gap-1.5">
+                    <i class="fa-solid fa-burst"></i> Fission Dynamics
+                </h2>
+                <p id="theory-desc" class="text-[11px] text-zinc-400 leading-relaxed mb-2">
+                    Uranium-235 absorbs a slow-moving thermal neutron, entering an unstable excited state (U-236*). The nucleus deforms (liquid-drop model) and splits due to electrostatic repulsion, releasing kinetic energy, daughter isotopes (Ba & Kr), and 2-3 fast neutrons.
+                </p>
+                <div class="grid grid-cols-2 gap-2 text-[10px] bg-zinc-950 p-2 rounded-lg border border-zinc-900 font-mono">
+                    <div>
+                        <span class="text-zinc-500 block uppercase text-[8px] tracking-wider font-semibold">Mass Defect (avg)</span>
+                        <span id="theory-mass-ref" class="text-red-400 font-bold text-[11px]">~0.2153 u</span>
+                    </div>
+                    <div>
+                        <span class="text-zinc-500 block uppercase text-[8px] tracking-wider font-semibold">Energy Output</span>
+                        <span id="theory-energy-ref" class="text-amber-400 font-bold text-[11px]">~200.5 MeV</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Control Parameter Box -->
+            <div class="bg-[#111116] p-3 rounded-xl border border-zinc-800 flex-grow flex flex-col justify-between overflow-y-auto max-h-full">
+                <div class="flex flex-col gap-3">
+                    <h2 class="text-[9px] font-black tracking-widest text-zinc-400 uppercase border-b border-zinc-800/60 pb-1.5 flex justify-between items-center">
+                        <span>Control Parameters</span>
+                        <i class="fa-solid fa-sliders text-amber-500"></i>
+                    </h2>
+
+                    <!-- Module 1: Fission Controls -->
+                    <div id="controls-fission" class="control-group flex flex-col gap-3">
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="font-semibold text-zinc-300 text-[10px]">Neutron Speed / Energy</span>
+                                <span id="speed-badge" class="px-1.5 py-0.5 rounded text-[8px] font-extrabold tracking-wider uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Thermal (2 MeV)</span>
+                            </div>
+                            <input type="range" id="param-neutron-speed" min="1" max="10" step="1" value="2" class="w-full accent-amber-500 bg-zinc-800 rounded-lg cursor-pointer h-1">
+                            <div class="flex justify-between text-[8px] text-zinc-500 mt-0.5 font-mono">
+                                <span>THERMAL (Slow / High Capture)</span>
+                                <span>FAST (Relativistic)</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="font-semibold text-zinc-300 text-[10px]">U-235 Core Density</span>
+                                <span id="density-val" class="text-amber-500 font-mono font-bold text-[10px]">12 Atoms</span>
+                            </div>
+                            <input type="range" id="param-u-density" min="4" max="24" step="1" value="12" class="w-full accent-amber-500 bg-zinc-800 rounded-lg cursor-pointer h-1">
+                            <div class="flex justify-between text-[8px] text-zinc-500 mt-0.5 font-mono">
+                                <span>4 Atoms (Sparse Grid)</span>
+                                <span>24 (Maximum Density)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Module 2: Reactor Controls -->
+                    <div id="controls-reactor" class="control-group hidden flex flex-col gap-2.5">
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="font-semibold text-zinc-300 text-[10px]">Control Rod Insertion</span>
+                                <span id="rod-depth-val" class="text-cyan-400 font-mono font-bold text-[10px]">0% (Withdrawn)</span>
+                            </div>
+                            <input type="range" id="param-rod-depth" min="0" max="100" step="1" value="0" class="w-full accent-cyan-500 bg-zinc-800 rounded-lg cursor-pointer h-1">
+                            <div class="flex justify-between text-[8px] text-zinc-500 mt-0.5 font-mono">
+                                <span>0% (Withdrawn)</span>
+                                <span>100% (Subcritical Damp)</span>
+                            </div>
+                        </div>
+
+                        <!-- Real-time Chart -->
+                        <div class="bg-zinc-950 p-2 rounded-lg border border-zinc-900">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-[8px] font-bold uppercase tracking-wider text-zinc-500">Core Neutron History</span>
+                                <span id="system-k-badge" class="text-[8px] code-font font-bold px-1.5 py-0.5 bg-yellow-500/15 text-yellow-400 border border-yellow-500/25 rounded">k = 1.00</span>
+                            </div>
+                            <div class="relative h-16 w-full bg-[#07070a] rounded overflow-hidden">
+                                <canvas id="reactor-monitor-chart" class="w-full h-full block"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Module 3: Fusion Controls -->
+                    <div id="controls-fusion" class="control-group hidden flex flex-col gap-3">
+                        <!-- Isotope Customization Selector -->
+                        <div>
+                            <span class="font-semibold text-zinc-300 text-[10px] block mb-1">Select Isotopes to Fuse</span>
+                            <select id="param-fusion-reactants" class="w-full text-[10px] bg-zinc-900 border border-zinc-800 rounded-lg py-1 px-1.5 text-zinc-200 accent-amber-500 focus:outline-none focus:border-amber-500">
+                                <option value="dt" selected>Deuterium (²H) + Tritium (³H) [Standard]</option>
+                                <option value="dd">Deuterium (²H) + Deuterium (²H)</option>
+                                <option value="dhe3">Deuterium (²H) + Helium-3 (³He) [Clean Proton]</option>
+                                <option value="pb11">Proton (¹H) + Boron-11 (¹¹B) [Aneutronic]</option>
+                            </select>
+                        </div>
+
+                        <!-- Required specs status box -->
+                        <div id="reaction-specs-box" class="bg-zinc-950 p-2 rounded-lg border border-zinc-900 text-[9px] space-y-1">
+                            <div class="flex justify-between"><span class="text-zinc-500">Required Temp:</span> <span id="spec-req-temp" class="text-red-400 font-bold font-mono">≥ 100M K</span></div>
+                            <div class="flex justify-between"><span class="text-zinc-500">Energy Yield:</span> <span id="spec-energy" class="text-amber-400 font-bold font-mono">17.6 MeV</span></div>
+                            <div class="flex justify-between"><span class="text-zinc-500">Difficulty Level:</span> <span id="spec-difficulty" class="text-zinc-300 font-semibold uppercase">Very Low</span></div>
+                            <div class="flex justify-between"><span class="text-zinc-500">Neutrons Created:</span> <span id="spec-neutron-status" class="text-cyan-400 font-mono">Yes (Thermal activation)</span></div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="font-semibold text-zinc-300 text-[10px]">Stellar Temperature</span>
+                                <span id="temp-val" class="text-red-500 font-mono font-bold text-[10px]">0 Million K</span>
+                            </div>
+                            <input type="range" id="param-fusion-temp" min="0" max="1200" step="5" value="0" class="w-full accent-red-500 bg-zinc-800 rounded-lg cursor-pointer h-1">
+                            <div class="flex justify-between text-[8px] text-zinc-500 mt-0.5 font-mono">
+                                <span>0 MK</span>
+                                <span>1200 MK (Extreme Stellar)</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="font-semibold text-zinc-300 text-[10px]">Core Pressure Density</span>
+                                <span id="pressure-val" class="text-amber-500 font-mono font-bold uppercase text-[9px]">Low</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button onclick="setPressure('low')" id="p-btn-low" class="px-2 py-1 text-[9px] font-extrabold rounded-md border border-orange-500/30 bg-orange-500/10 text-orange-400">LOW</button>
+                                <button onclick="setPressure('medium')" id="p-btn-medium" class="px-2 py-1 text-[9px] font-extrabold rounded-md border border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300">MED</button>
+                                <button onclick="setPressure('high')" id="p-btn-high" class="px-2 py-1 text-[9px] font-extrabold rounded-md border border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300">MAX</button>
+                            </div>
+                        </div>
+
+                        <button id="fusion-launch-btn" class="w-full py-2 bg-gradient-to-r from-red-600 to-amber-600 rounded-lg font-bold text-[10px] tracking-wider uppercase text-white shadow shadow-red-500/10 hover:brightness-110 active:scale-95 transition-all">
+                            <i class="fa-solid fa-play mr-1"></i> Trigger Collision
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Global Action Triggers -->
+                <div class="flex gap-2 pt-2 border-t border-zinc-800/80 mt-3">
+                    <button onclick="resetSimulation()" class="flex-1 py-1.5 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 rounded-lg text-[9px] font-bold tracking-wider uppercase text-zinc-300 flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-rotate-left"></i> Reset Core
+                    </button>
+                    <button onclick="triggerFissionExplosion()" id="fission-spark-btn" class="flex-1 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg text-[9px] font-bold tracking-wider uppercase text-amber-400 flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-bolt-lightning"></i> Seed Neutrons
+                    </button>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Bottom Energy Analysis Bar (Compact Height 14) -->
+    <footer class="h-14 bg-[#111116] border-t border-zinc-800/80 px-4 py-1.5 shrink-0 z-20 shadow-lg">
+        <div class="h-full flex items-center justify-between gap-4 max-w-[1800px] mx-auto text-xs">
+            
+            <!-- Einstein Mass Defect Formula Readout -->
+            <div class="flex items-center gap-2">
+                <div class="bg-zinc-950 py-1 px-2.5 rounded border border-zinc-850 font-mono font-black text-amber-500 tracking-wide text-xs shadow-sm">
+                    E = <span class="text-red-500">&Delta;m</span> &middot; c<sup>2</sup>
+                </div>
+                <div class="hidden sm:block">
+                    <span class="text-[7px] text-zinc-500 uppercase tracking-widest block font-bold">Relativistic Core Output</span>
+                    <p class="text-[9px] text-zinc-400 font-medium">Equivalence conversion of nuclear mass defect into energy.</p>
+                </div>
+            </div>
+
+            <!-- Dynamic Mass Defect Meter -->
+            <div class="flex justify-around items-center gap-4 border-l border-zinc-850 pl-4 h-full">
+                <div class="text-center">
+                    <span class="text-[7px] text-zinc-500 uppercase tracking-widest block font-bold">Accumulated &Delta;m</span>
+                    <span id="metric-mass-defect" class="text-xs md:text-sm font-black code-font text-red-500">0.00000 <span class="text-[9px] font-normal text-zinc-400">u</span></span>
+                </div>
+                <div class="text-center border-l border-zinc-850/60 pl-4">
+                    <span class="text-[7px] text-zinc-500 uppercase tracking-widest block font-bold">Energy Yield</span>
+                    <span id="metric-energy-yield" class="text-xs md:text-sm font-black code-font text-amber-500">0.00 <span class="text-[9px] font-normal text-zinc-400">MeV</span></span>
+                </div>
+            </div>
+
+            <!-- Learning Insights Banner -->
+            <div class="hidden lg:flex items-start gap-1.5 bg-zinc-950 p-1 rounded border border-zinc-900/60 max-w-xs text-[9px] text-zinc-400">
+                <i class="fa-solid fa-lightbulb text-amber-500 shrink-0 mt-0.5 animate-pulse"></i>
+                <span id="learning-point-tip" class="line-clamp-2">Thermal (slow) neutrons have a huge capture cross-section. Fast neutrons scatter away with little capture probability!</span>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        // Tab system settings
+        let activeTab = 'fission';
+
+        // Physics tracking values
+        let totalMassDefect = 0.0000;
+        let totalEnergyYield = 0.00;
+
+        // Custom sandbox variables
+        let neutronSpeedMode = 'thermal';
+        let neutronSpeedValue = 2; // Default thermal
+        let u235DensityInput = 12;
+        let controlRodInsertionDepth = 0; // 0% to 100%
+        let coreTemperature = 0; // Million K
+        let corePressure = 'low';
+
+        // Elements styles colors
+        const PROTON_COLOR = '#f43f5e'; // Deep Red
+        const NEUTRON_COLOR = '#22d3ee'; // Cyan
+        const URANIUM_CORE_COLOR = '#f59e0b'; // Amber Gold
+        
+        // Canvas rendering
+        const canvas = document.getElementById('physics-canvas');
+        const ctx = canvas.getContext('2d');
+        const canvasParent = document.getElementById('canvas-parent');
+
+        let particles = [];
+        let fissions = [];
+        let energyFlashes = [];
+        let nuclei = [];
+        let systemStable = true;
+
+        // Interactive Reactor variables
+        let reactorFuelRods = [];
+        let neutronCountHistory = Array(50).fill(0);
+        const chartCanvas = document.getElementById('reactor-monitor-chart');
+        const chartCtx = chartCanvas.getContext('2d');
+
+        // Fusion states
+        let fusionDeuterium = null; // Left reactant
+        let fusionTritium = null;   // Right reactant
+        let fusionAnimationStage = 'idle'; // 'idle', 'moving', 'merging', 'splitting', 'bouncing'
+        let fusionCooldown = 0;
+        
+        let fusionProducts = []; // List of dynamic output products
+        let currentReactionType = 'dt'; // Default to Deuterium-Tritium
+
+        const fusionReactions = {
+            dt: {
+                name: "Deuterium-Tritium (D-T)",
+                requiredTemp: 100, // Million K
+                energyYield: 17.59, // MeV
+                massDefect: 0.0189, // u
+                difficulty: "Easiest",
+                neutrons: "High Neutron Radiation",
+                desc: "The primary target for commercial fusion reactors. Has the lowest Coulomb barrier and highest cross-section at achievable temperatures.",
+                typeA: "deuterium",
+                typeB: "tritium"
+            },
+            dd: {
+                name: "Deuterium-Deuterium (D-D)",
+                requiredTemp: 400, // Million K
+                energyYield: 3.27, // MeV
+                massDefect: 0.0035, // u
+                difficulty: "Moderate",
+                neutrons: "Medium Neutron Radiation",
+                desc: "Abundant fuel sourced directly from seawater, but requires much higher temperature and pressure than D-T, yielding less energy.",
+                typeA: "deuterium",
+                typeB: "deuterium"
+            },
+            dhe3: {
+                name: "Deuterium-Helium-3 (D-³He)",
+                requiredTemp: 580, // Million K
+                energyYield: 18.3, // MeV
+                massDefect: 0.0196, // u
+                difficulty: "High",
+                neutrons: "Aneutronic (Highly Clean)",
+                desc: "Highly attractive because it produces a proton instead of a neutron (no core activation), but Helium-3 is extremely rare on Earth.",
+                typeA: "deuterium",
+                typeB: "helium3"
+            },
+            pb11: {
+                name: "Proton-Boron-11 (p-¹¹B)",
+                requiredTemp: 1000, // Million K (1 Billion K)
+                energyYield: 8.7, // MeV
+                massDefect: 0.0093, // u
+                difficulty: "Extreme (Holy Grail)",
+                neutrons: "Aneutronic (Purely Clean)",
+                desc: "An ultra-clean reaction producing three alpha particles (no harmful neutrons). Requires incredibly high stellar temperatures to fuse.",
+                typeA: "proton",
+                typeB: "boron11"
+            }
+        };
+
+        class Neutron {
+            constructor(x, y, vx, vy, speedType = 'thermal', speedValue = 2) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.radius = 4;
+                this.color = NEUTRON_COLOR;
+                this.speedType = speedType;
+                this.speedValue = speedValue;
+                this.active = true;
+            }
+
+            update(width, height) {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Simple elastic boundaries
+                if (this.x < 4 || this.x > width - 4) {
+                    this.vx *= -1;
+                    this.x = this.x < 4 ? 4 : width - 4;
+                }
+                if (this.y < 4 || this.y > height - 4) {
+                    if (activeTab === 'reactor' && this.y < 4) {
+                        this.active = false; // escapes core ceiling
+                    } else {
+                        this.vy *= -1;
+                        this.y = this.y < 4 ? 4 : height - 4;
+                    }
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = NEUTRON_COLOR;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Nucleus model with sub-particles cluster & physical liquid-drop stretch properties
+        class NucleusU235 {
+            constructor(x, y, radius = 22) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.state = 'stable'; // 'stable', 'excited', 'splitting'
+                this.excitationTimer = 0;
+                this.vibrationOffset = 0;
+                this.angle = Math.random() * Math.PI * 2;
+                this.elongation = 1.0;
+                this.nucleons = [];
+                this.generateSubParticles();
+            }
+
+            generateSubParticles() {
+                const totalNucleonsCount = 22;
+                for (let i = 0; i < totalNucleonsCount; i++) {
+                    const isProton = Math.random() > 0.55; // visual ratio
+                    const d = Math.random() * (this.radius - 6);
+                    const theta = Math.random() * Math.PI * 2;
+                    this.nucleons.push({
+                        relX: Math.cos(theta) * d,
+                        relY: Math.sin(theta) * d,
+                        color: isProton ? PROTON_COLOR : '#94a3b8',
+                        radius: 3 + Math.random() * 2
+                    });
+                }
+            }
+
+            triggerExcitation() {
+                this.state = 'excited';
+                this.excitationTimer = 35; // Frames of excitation delay (liquid deformation process)
+            }
+
+            update() {
+                if (this.state === 'excited') {
+                    this.excitationTimer--;
+                    this.vibrationOffset = (Math.random() - 0.5) * 4;
+                    this.elongation += 0.04; // Elongate the drop
+                    if (this.excitationTimer <= 0) {
+                        this.state = 'splitting';
+                    }
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x + this.vibrationOffset, this.y + this.vibrationOffset);
+                
+                // Draw drop background boundary
+                ctx.beginPath();
+                if (this.state === 'excited') {
+                    ctx.ellipse(0, 0, this.radius * this.elongation, this.radius / Math.sqrt(this.elongation), this.angle, 0, Math.PI * 2);
+                } else {
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                }
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+                ctx.strokeStyle = 'rgba(245, 158, 11, 0.3)';
+                ctx.lineWidth = 1.5;
+                ctx.fill();
+                ctx.stroke();
+
+                // Draw clustered nested sub-particles
+                this.nucleons.forEach(n => {
+                    ctx.beginPath();
+                    let dx = n.relX;
+                    let dy = n.relY;
+                    if (this.state === 'excited') {
+                        dx *= this.elongation;
+                        dy /= Math.sqrt(this.elongation);
+                    }
+                    ctx.arc(dx, dy, n.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = n.color;
+                    ctx.fill();
+                });
+
+                ctx.restore();
+                
+                // Static Atom identity Label
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.font = '8px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('U-235', this.x, this.y + this.radius + 10);
+                ctx.restore();
+            }
+        }
+
+        class FissionFragment {
+            constructor(x, y, vx, vy, isotope) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.isotope = isotope; // 'Ba-141' or 'Kr-92'
+                this.radius = isotope === 'Ba-141' ? 14 : 10;
+                this.color = isotope === 'Ba-141' ? '#ef4444' : '#f59e0b';
+                this.opacity = 1.0;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.opacity -= 0.012; // slow fade representation
+            }
+
+            draw(ctx) {
+                if (this.opacity <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = this.opacity;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.font = 'bold 8px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.isotope, this.x, this.y + 3);
+                ctx.restore();
+            }
+        }
+
+        class EnergyFlash {
+            constructor(x, y, maxRadius = 100) {
+                this.x = x;
+                this.y = y;
+                this.radius = 0;
+                this.maxRadius = maxRadius;
+                this.alpha = 1.0;
+            }
+
+            update() {
+                this.radius += 3;
+                this.alpha = 1.0 - (this.radius / this.maxRadius);
+            }
+
+            draw(ctx) {
+                if (this.alpha <= 0) return;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                let gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.radius);
+                gradient.addColorStop(0, `rgba(251, 191, 36, ${this.alpha * 0.7})`);
+                gradient.addColorStop(0.5, `rgba(239, 68, 68, ${this.alpha * 0.3})`);
+                gradient.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = gradient;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class FusionReactant {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type; // 'deuterium', 'tritium', 'proton', 'helium3', 'boron11'
+                this.radius = type === 'boron11' ? 28 : 22;
+                this.vx = 0;
+                this.vy = 0;
+                this.pulseTimer = 0;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                this.pulseTimer += 0.08;
+
+                // Coulomb Barrier border outline representing repulsion
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * (1.4 + Math.sin(this.pulseTimer) * 0.08), 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+
+                ctx.translate(this.x, this.y);
+
+                if (this.type === 'deuterium') {
+                    // Deuterium: 1 Proton (red) and 1 Neutron (silver gray)
+                    ctx.beginPath(); ctx.arc(-5, 0, 7, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.beginPath(); ctx.arc(5, 0, 7, 0, Math.PI * 2); ctx.fillStyle = '#94a3b8'; ctx.fill();
+                    
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('p', -5, 3); ctx.fillText('n', 5, 3);
+                } else if (this.type === 'tritium') {
+                    // Tritium: 1 Proton (red) and 2 Neutrons
+                    ctx.beginPath(); ctx.arc(0, -5, 7, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.beginPath(); ctx.arc(-6, 5, 7, 0, Math.PI * 2); ctx.fillStyle = '#94a3b8'; ctx.fill();
+                    ctx.beginPath(); ctx.arc(6, 5, 7, 0, Math.PI * 2); ctx.fillStyle = '#64748b'; ctx.fill();
+                    
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('p', 0, -2); ctx.fillText('n', -6, 8); ctx.fillText('n', 6, 8);
+                } else if (this.type === 'proton') {
+                    // Proton: Just 1 proton
+                    ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('p', 0, 3);
+                } else if (this.type === 'helium3') {
+                    // Helium-3: 2 Protons, 1 Neutron
+                    ctx.beginPath(); ctx.arc(-5, -3, 7, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.beginPath(); ctx.arc(5, -3, 7, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.beginPath(); ctx.arc(0, 5, 7, 0, Math.PI * 2); ctx.fillStyle = '#94a3b8'; ctx.fill();
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('p', -5, 0); ctx.fillText('p', 5, 0); ctx.fillText('n', 0, 8);
+                } else if (this.type === 'boron11') {
+                    // Boron-11: 5 Protons, 6 Neutrons in a dense cluster
+                    const cluster = [
+                        {x: 0, y: 0, p: true},
+                        {x: -6, y: -4, p: false}, {x: 6, y: -4, p: true},
+                        {x: -4, y: 6, p: false}, {x: 4, y: 6, p: true},
+                        {x: -10, y: 2, p: false}, {x: 10, y: 2, p: false},
+                        {x: 0, y: -10, p: true}, {x: -8, y: -8, p: false},
+                        {x: 8, y: -8, p: false}, {x: 0, y: 10, p: true}
+                    ];
+                    cluster.forEach(c => {
+                        ctx.beginPath();
+                        ctx.arc(c.x, c.y, 6, 0, Math.PI * 2);
+                        ctx.fillStyle = c.p ? PROTON_COLOR : '#94a3b8';
+                        ctx.fill();
+                    });
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('¹¹B', 0, 3);
+                }
+
+                ctx.restore();
+
+                // Identity marker
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.font = '9px monospace';
+                ctx.textAlign = 'center';
+                let label = "";
+                if (this.type === 'deuterium') label = 'Deuterium (²H)';
+                else if (this.type === 'tritium') label = 'Tritium (³H)';
+                else if (this.type === 'proton') label = 'Proton (¹H)';
+                else if (this.type === 'helium3') label = 'Helium-3 (³He)';
+                else if (this.type === 'boron11') label = 'Boron-11 (¹¹B)';
+                ctx.fillText(label, this.x, this.y + this.radius + 15);
+                ctx.restore();
+            }
+        }
+
+        class FusionProductParticle {
+            constructor(x, y, vx, vy, type) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.type = type; // 'helium4', 'helium3', 'proton', 'neutron'
+                this.radius = (type === 'helium4' || type === 'helium3') ? 14 : (type === 'proton' ? 6 : 4);
+                this.color = type === 'neutron' ? NEUTRON_COLOR : (type === 'proton' ? PROTON_COLOR : '#22c55e');
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                if (this.type === 'helium4') {
+                    // Helium-4 (Alpha): 2 Protons, 2 Neutrons
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(34, 197, 94, 0.2)';
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = '#22c55e';
+                    ctx.fill();
+
+                    ctx.beginPath(); ctx.arc(-3, -3, 5, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.beginPath(); ctx.arc(3, 3, 5, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.beginPath(); ctx.arc(3, -3, 5, 0, Math.PI * 2); ctx.fillStyle = '#94a3b8'; ctx.fill();
+                    ctx.beginPath(); ctx.arc(-3, 3, 5, 0, Math.PI * 2); ctx.fillStyle = '#cbd5e1'; ctx.fill();
+                    
+                    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('⁴He', 0, 15);
+                } else if (this.type === 'helium3') {
+                    // Helium-3: 2 Protons, 1 Neutron
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(168, 85, 247, 0.2)';
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = '#a855f7';
+                    ctx.fill();
+
+                    ctx.beginPath(); ctx.arc(-3, -2, 5, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.beginPath(); ctx.arc(3, -2, 5, 0, Math.PI * 2); ctx.fillStyle = PROTON_COLOR; ctx.fill();
+                    ctx.beginPath(); ctx.arc(0, 4, 5, 0, Math.PI * 2); ctx.fillStyle = '#94a3b8'; ctx.fill();
+                    
+                    ctx.fillStyle = '#c084fc'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('³He', 0, 15);
+                } else if (this.type === 'proton') {
+                    // Free Proton: 1 Proton (red)
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = PROTON_COLOR;
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = PROTON_COLOR;
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('p', 0, 2);
+                    
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('Proton', 0, -10);
+                } else if (this.type === 'neutron') {
+                    // Free Neutron: 1 Neutron (cyan)
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = NEUTRON_COLOR;
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = NEUTRON_COLOR;
+                    ctx.fill();
+
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+                    ctx.fillText('Neutron', 0, -10);
+                }
+
+                ctx.restore();
+            }
+        }
+
+        function initViewport() {
+            canvas.width = canvasParent.clientWidth;
+            canvas.height = canvasParent.clientHeight;
+            resetSimulation();
+        }
+
+        window.addEventListener('resize', initViewport);
+
+        // Dynamic update of information panels
+        function updateTheoryPanel(tabId) {
+            const titleEl = document.getElementById('theory-title');
+            const descEl = document.getElementById('theory-desc');
+            const massRefEl = document.getElementById('theory-mass-ref');
+            const energyRefEl = document.getElementById('theory-energy-ref');
+            const promptTextEl = document.getElementById('interactive-prompt-text');
+            const tipEl = document.getElementById('learning-point-tip');
+
+            if (tabId === 'fission') {
+                titleEl.innerHTML = '<i class="fa-solid fa-burst"></i> Fission Dynamics';
+                descEl.innerText = "Uranium-235 absorbs a slow-moving thermal neutron, entering an unstable excited state (U-236*). The nucleus deforms (liquid-drop model) and splits due to electrostatic repulsion, releasing kinetic energy, daughter isotopes (Ba & Kr), and 2-3 fast neutrons.";
+                massRefEl.innerText = "~0.2153 u";
+                energyRefEl.innerText = "~200.5 MeV";
+                promptTextEl.innerText = "Click inside the workspace to fire a Neutron! Adjust the speed slider to see capture probabilities.";
+                tipEl.innerText = "Thermal (slow) neutrons have a huge capture cross-section. Fast neutrons scatter away with little capture probability!";
+            } else if (tabId === 'reactor') {
+                titleEl.innerHTML = '<i class="fa-solid fa-circle-nodes"></i> Nuclear Reactor';
+                descEl.innerText = "Control rods (cadmium/boron) absorb neutrons to keep the multiplication factor (k) exactly at 1.0 (Critical state). The surrounding water acts as a moderator, slowing down fast fission neutrons to thermal speeds for sustained reactions.";
+                massRefEl.innerText = "Controlled k";
+                energyRefEl.innerText = "Steady Heat";
+                promptTextEl.innerText = "Adjust Control Rod Insertion depth to balance neutron population. Avoid runaway Supercritical states!";
+                tipEl.innerText = "Moderators are essential to slow down the fast neutrons released by fission, turning them into slow thermal neutrons.";
+            } else if (tabId === 'fusion') {
+                titleEl.innerHTML = '<i class="fa-solid fa-fire-flame-curved"></i> Stellar Fusion';
+                updateFusionUIHints(); // Dynamically populates parameters based on customization dropdown
+                promptTextEl.innerText = "Select customized fuel reactants and adjust core Temperature to match kinetic thresholds before launching collision.";
+            }
+        }
+
+        function switchTab(tabId) {
+            activeTab = tabId;
+
+            // Reset all tabs to inactive styling
+            const tabs = ['fission', 'reactor', 'fusion'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (btn) {
+                    btn.className = "tab-btn px-3 py-1 rounded-lg text-[10px] md:text-xs font-bold tracking-wider uppercase flex-nowrap flex items-center gap-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800";
+                }
+            });
+
+            // Set active tab styling
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) {
+                if (tabId === 'fission') {
+                    activeBtn.className = "tab-btn px-3 py-1 rounded-lg text-[10px] md:text-xs font-bold tracking-wider uppercase flex items-center gap-1 bg-gradient-to-r from-amber-500 to-red-600 text-white shadow-md";
+                } else if (tabId === 'reactor') {
+                    activeBtn.className = "tab-btn px-3 py-1 rounded-lg text-[10px] md:text-xs font-bold tracking-wider uppercase flex items-center gap-1 bg-gradient-to-r from-cyan-500 to-teal-500 text-white shadow-md";
+                } else if (tabId === 'fusion') {
+                    activeBtn.className = "tab-btn px-3 py-1 rounded-lg text-[10px] md:text-xs font-bold tracking-wider uppercase flex items-center gap-1 bg-gradient-to-r from-pink-500 to-orange-500 text-white shadow-md";
+                }
+            }
+
+            // Toggle corresponding control container panels
+            const controlPanels = ['fission', 'reactor', 'fusion'];
+            controlPanels.forEach(p => {
+                const panel = document.getElementById(`controls-${p}`);
+                if (panel) {
+                    if (p === tabId) {
+                        panel.classList.remove('hidden');
+                    } else {
+                        panel.classList.add('hidden');
+                    }
+                }
+            });
+
+            // Update header animated logo gradient depending on mode
+            const headerIcon = document.getElementById('header-atom-icon');
+            if (tabId === 'fission') headerIcon.className = 'fa-solid fa-atom text-amber-500 text-sm animate-spin';
+            else if (tabId === 'reactor') headerIcon.className = 'fa-solid fa-circle-nodes text-cyan-400 text-sm animate-spin';
+            else if (tabId === 'fusion') headerIcon.className = 'fa-solid fa-fire-flame-curved text-orange-500 text-sm animate-pulse';
+
+            // Show or hide global helper buttons
+            const sparkBtn = document.getElementById('fission-spark-btn');
+            if (tabId === 'fusion') {
+                sparkBtn.classList.add('hidden');
+            } else {
+                sparkBtn.classList.remove('hidden');
+            }
+
+            // Update Theory Panel details
+            updateTheoryPanel(tabId);
+
+            // Reset simulation states completely
+            resetSimulation();
+        }
+
+        // Reset simulation parameters completely
+        function resetSimulation() {
+            particles = [];
+            fissions = [];
+            energyFlashes = [];
+            nuclei = [];
+            
+            // Adjust HUD states
+            setCanvasHUD("SYSTEM STABLE", "bg-emerald-500");
+
+            if (activeTab === 'fission') {
+                arrangeFissionAtoms();
+            } else if (activeTab === 'reactor') {
+                arrangeReactorFuel();
+                neutronCountHistory = Array(50).fill(0);
+            } else if (activeTab === 'fusion') {
+                setupFusionExperiment();
+            }
+        }
+
+        // Arrange fission grid targets
+        function arrangeFissionAtoms() {
+            nuclei = [];
+            const cols = Math.ceil(Math.sqrt(u235DensityInput));
+            const rows = Math.ceil(u235DensityInput / cols);
+
+            const cellW = canvas.width / (cols + 1);
+            const cellH = canvas.height / (rows + 1);
+
+            for (let i = 0; i < u235DensityInput; i++) {
+                const c = i % cols;
+                const r = Math.floor(i / cols);
+                const x = cellW * (c + 1) + (Math.random() - 0.5) * 15;
+                const y = cellH * (r + 1) + (Math.random() - 0.5) * 15;
+                nuclei.push(new NucleusU235(x, y));
+            }
+        }
+
+        // Arrange vertical fuel elements
+        function arrangeReactorFuel() {
+            reactorFuelRods = [];
+            const rodCount = 4;
+            const step = canvas.width / (rodCount + 1);
+            const rodW = 22;
+
+            for (let i = 0; i < rodCount; i++) {
+                reactorFuelRods.push({
+                    x: step * (i + 1) - rodW / 2,
+                    y: canvas.height * 0.2,
+                    width: rodW,
+                    height: canvas.height * 0.65
+                });
+            }
+        }
+
+        function setupFusionExperiment() {
+            fusionAnimationStage = 'idle';
+            fusionCooldown = 0;
+            const centerY = canvas.height * 0.5;
+            
+            const rx = fusionReactions[currentReactionType];
+            fusionDeuterium = new FusionReactant(canvas.width * 0.25, centerY, rx.typeA);
+            fusionTritium = new FusionReactant(canvas.width * 0.75, centerY, rx.typeB);
+            fusionProducts = [];
+        }
+
+        // Bind Parameter events to listeners
+        document.getElementById('param-neutron-speed').addEventListener('input', (e) => {
+            neutronSpeedValue = parseInt(e.target.value);
+            const badge = document.getElementById('speed-badge');
+            if (neutronSpeedValue < 4) {
+                neutronSpeedMode = 'thermal';
+                badge.innerText = `Thermal (${neutronSpeedValue} MeV)`;
+                badge.className = "px-1.5 py-0.5 rounded text-[8px] font-extrabold tracking-wider uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+            } else if (neutronSpeedValue < 7) {
+                neutronSpeedMode = 'intermediate';
+                badge.innerText = `Intermediate (${neutronSpeedValue} MeV)`;
+                badge.className = "px-1.5 py-0.5 rounded text-[8px] font-extrabold tracking-wider uppercase bg-yellow-500/20 text-yellow-400 border border-yellow-500/30";
+            } else {
+                neutronSpeedMode = 'fast';
+                badge.innerText = `Fast (${neutronSpeedValue} MeV)`;
+                badge.className = "px-1.5 py-0.5 rounded text-[8px] font-extrabold tracking-wider uppercase bg-red-500/20 text-red-400 border border-red-500/30";
+            }
+        });
+
+        document.getElementById('param-u-density').addEventListener('input', (e) => {
+            u235DensityInput = parseInt(e.target.value);
+            document.getElementById('density-val').innerText = `${u235DensityInput} Atoms`;
+            if (activeTab === 'fission') {
+                arrangeFissionAtoms();
+            }
+        });
+
+        document.getElementById('param-rod-depth').addEventListener('input', (e) => {
+            controlRodInsertionDepth = parseInt(e.target.value);
+            document.getElementById('rod-depth-val').innerText = `${controlRodInsertionDepth}% (${controlRodInsertionDepth > 70 ? 'Subcritical' : controlRodInsertionDepth > 35 ? 'Steady Load' : 'Supercritical'})`;
+        });
+
+        document.getElementById('param-fusion-temp').addEventListener('input', (e) => {
+            coreTemperature = parseInt(e.target.value);
+            const txt = document.getElementById('temp-val');
+            const rx = fusionReactions[currentReactionType];
+            txt.innerText = `${coreTemperature} Million K`;
+            
+            if (coreTemperature >= rx.requiredTemp) {
+                txt.className = "text-emerald-400 font-mono font-bold animate-pulse text-[10px]";
+            } else {
+                txt.className = "text-red-500 font-mono font-bold text-[10px]";
+            }
+        });
+
+        document.getElementById('param-fusion-reactants').addEventListener('change', (e) => {
+            currentReactionType = e.target.value;
+            updateFusionUIHints();
+            setupFusionExperiment();
+        });
+
+        function updateFusionUIHints() {
+            const rx = fusionReactions[currentReactionType];
+            document.getElementById('spec-req-temp').innerText = `≥ ${rx.requiredTemp}M K`;
+            document.getElementById('spec-energy').innerText = `${rx.energyYield} MeV`;
+            document.getElementById('spec-difficulty').innerText = rx.difficulty;
+            document.getElementById('spec-neutron-status').innerText = rx.neutrons;
+            
+            // Color code difficulty status
+            const diffEl = document.getElementById('spec-difficulty');
+            if (rx.difficulty === "Easiest") diffEl.className = "text-emerald-400 font-semibold uppercase text-[9px]";
+            else if (rx.difficulty === "Moderate") diffEl.className = "text-yellow-400 font-semibold uppercase text-[9px]";
+            else if (rx.difficulty === "High") diffEl.className = "text-orange-400 font-semibold uppercase text-[9px]";
+            else diffEl.className = "text-red-500 font-semibold uppercase animate-pulse text-[9px]";
+            
+            // Update trigger button label
+            document.getElementById('fusion-launch-btn').innerHTML = `<i class="fa-solid fa-play mr-1"></i> Trigger Collision`;
+            
+            // Sync theory card
+            if (activeTab === 'fusion') {
+                document.getElementById('theory-desc').innerText = rx.desc;
+                document.getElementById('theory-mass-ref').innerText = `~${rx.massDefect} u`;
+                document.getElementById('theory-energy-ref').innerText = `~${rx.energyYield} MeV`;
+                
+                const tipEl = document.getElementById('learning-point-tip');
+                if (currentReactionType === 'pb11') {
+                    tipEl.innerText = "Proton-Boron-11 is purely aneutronic! It creates only charged alpha particles, which can be direct-converted into electricity without steam turbines!";
+                } else if (currentReactionType === 'dhe3') {
+                    tipEl.innerText = "Helium-3 is highly coveted for aneutronic fusion. Since it doesn't emit destructive neutrons, reactor walls survive indefinitely!";
+                } else if (currentReactionType === 'dd') {
+                    tipEl.innerText = "Deuterium-Deuterium fuel is virtually infinite. Seawater contains enough Deuterium to supply global energy for billions of years.";
+                } else {
+                    tipEl.innerText = "Deuterium-Tritium has the lowest temperature threshold (~100M K), making it the chosen reaction for tokamaks like ITER.";
+                }
+            }
+        }
+
+        function setPressure(level) {
+            corePressure = level;
+            ['low', 'medium', 'high'].forEach(p => {
+                const btn = document.getElementById(`p-btn-${p}`);
+                if (p === level) {
+                    btn.className = "px-2 py-1 text-[9px] font-extrabold rounded-md border border-orange-500/30 bg-orange-500/10 text-orange-400 shadow-sm";
+                } else {
+                    btn.className = "px-2 py-1 text-[9px] font-extrabold rounded-md border border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300";
+                }
+            });
+            document.getElementById('pressure-val').innerText = level;
+        }
+
+        // Seed initial neutrons manually
+        function triggerFissionExplosion() {
+            const num = activeTab === 'reactor' ? 3 : 1;
+            for (let i = 0; i < num; i++) {
+                const x = 30;
+                const y = Math.random() * (canvas.height - 60) + 30;
+                // Base speed scales directly off the neutron speed/energy parameter
+                const speedMagnitude = 1.5 + (neutronSpeedValue * 0.6);
+                const angle = (Math.random() - 0.5) * 0.5; // fly horizontally to the right mostly
+                particles.push(new Neutron(x, y, Math.cos(angle) * speedMagnitude, Math.sin(angle) * speedMagnitude, neutronSpeedMode, neutronSpeedValue));
+            }
+        }
+
+        // Fusion activation button
+        document.getElementById('fusion-launch-btn').addEventListener('click', () => {
+            if (activeTab !== 'fusion' || fusionAnimationStage !== 'idle') return;
+            fusionAnimationStage = 'moving';
+            // Velocity speeds up depending on core Temperature
+            const speed = 1.0 + (coreTemperature / 80.0);
+            fusionDeuterium.vx = speed;
+            fusionTritium.vx = -speed;
+        });
+
+        // Trigger particles directly inside the canvas upon user click
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            if (activeTab === 'fission' || activeTab === 'reactor') {
+                let targetAngle = Math.random() * Math.PI * 2;
+                if (nuclei.length > 0) {
+                    // Aim at the nearest nucleus to make manual firing intuitive
+                    let nearest = nuclei[0];
+                    let minDist = Math.hypot(nearest.x - clickX, nearest.y - clickY);
+                    nuclei.forEach(n => {
+                        const d = Math.hypot(n.x - clickX, n.y - clickY);
+                        if (d < minDist) {
+                            minDist = d;
+                            nearest = n;
+                        }
+                    });
+                    targetAngle = Math.atan2(nearest.y - clickY, nearest.x - clickX);
+                }
+                const speedMagnitude = 1.5 + (neutronSpeedValue * 0.6);
+                particles.push(new Neutron(clickX, clickY, Math.cos(targetAngle) * speedMagnitude, Math.sin(targetAngle) * speedMagnitude, neutronSpeedMode, neutronSpeedValue));
+            }
+        });
+
+        function updatePhysics() {
+            const w = canvas.width;
+            const h = canvas.height;
+
+            if (activeTab === 'fission') {
+                particles.forEach(p => p.update(w, h));
+                particles = particles.filter(p => p.active);
+
+                nuclei.forEach((n, idx) => {
+                    n.update();
+
+                    particles.forEach(p => {
+                        if (!p.active) return;
+                        const dist = Math.hypot(n.x - p.x, n.y - p.y);
+                        
+                        // Check collision with the visual shell of the nucleus
+                        if (dist < n.radius + p.radius) {
+                            if (n.state === 'stable') {
+                                // Capture probabilities mapping actual resonance models:
+                                let captureProb = 1.0; 
+                                if (p.speedValue < 4) {
+                                    captureProb = 1.0; // Thermal neutrons are captured immediately
+                                } else if (p.speedValue < 7) {
+                                    captureProb = 0.40; // Moderate capture chance
+                                } else {
+                                    captureProb = 0.05; // Fast neutrons mostly scatter (low capture cross-section)
+                                }
+
+                                if (Math.random() < captureProb) {
+                                    p.active = false; // Captured
+                                    n.triggerExcitation();
+                                } else {
+                                    // Robust elastic vector reflection (No Nan trap!)
+                                    const nx = (p.x - n.x) / dist;
+                                    const ny = (p.y - n.y) / dist;
+                                    const dot = p.vx * nx + p.vy * ny;
+                                    if (dot < 0) {
+                                        p.vx = p.vx - 2 * dot * nx;
+                                        p.vy = p.vy - 2 * dot * ny;
+                                    }
+                                    // Instantly position particle outside to prevent repeated frame sticky traps
+                                    p.x = n.x + nx * (n.radius + p.radius + 2);
+                                    p.y = n.y + ny * (n.radius + p.radius + 2);
+                                }
+                            } else {
+                                // If already excited, simply bounce away elastically
+                                const nx = (p.x - n.x) / dist;
+                                const ny = (p.y - n.y) / dist;
+                                const dot = p.vx * nx + p.vy * ny;
+                                if (dot < 0) {
+                                    p.vx = p.vx - 2 * dot * nx;
+                                    p.vy = p.vy - 2 * dot * ny;
+                                }
+                                p.x = n.x + nx * (n.radius + p.radius + 2);
+                                p.y = n.y + ny * (n.radius + p.radius + 2);
+                            }
+                        }
+                    });
+
+                    // Trigger split transition when liquid-drop reaches excitation peak limit
+                    if (n.state === 'splitting') {
+                        energyFlashes.push(new EnergyFlash(n.x, n.y, 110));
+
+                        // Class 12 Metrics: typical mass defect ~ 0.2153 u per single U-235 split
+                        const deltaM = 0.2153;
+                        totalMassDefect += deltaM;
+                        totalEnergyYield += deltaM * 931.5; // MeV Conversion factor
+                        updateMetricsHUD();
+
+                        // Eject Kr-92 and Ba-141 daughters
+                        const splitAngle = n.angle;
+                        fissions.push(new FissionFragment(n.x, n.y, Math.cos(splitAngle) * 2.5, Math.sin(splitAngle) * 2.5, 'Ba-141'));
+                        fissions.push(new FissionFragment(n.x, n.y, -Math.cos(splitAngle) * 3.5, -Math.sin(splitAngle) * 3.5, 'Kr-92'));
+
+                        // Release 3 fresh fast neutrons
+                        for (let k = 0; k < 3; k++) {
+                            const betaAngle = splitAngle + (Math.PI / 2) + (k * (Math.PI / 3)) + (Math.random() - 0.5) * 0.25;
+                            const speedVal = 8; // Newly released neutrons are FAST
+                            particles.push(new Neutron(n.x, n.y, Math.cos(betaAngle) * 5.0, Math.sin(betaAngle) * 5.0, 'fast', speedVal));
+                        }
+
+                        // Remove from active atomic grid list
+                        nuclei.splice(idx, 1);
+                    }
+                });
+
+                fissions.forEach(f => f.update());
+                fissions = fissions.filter(f => f.opacity > 0);
+
+                energyFlashes.forEach(ef => ef.update());
+                energyFlashes = energyFlashes.filter(ef => ef.alpha > 0);
+
+                if (nuclei.length === 0 && particles.length === 0) {
+                    setCanvasHUD("REACTION COMPLETED", "bg-zinc-600");
+                }
+            }
+
+            else if (activeTab === 'reactor') {
+                particles.forEach(p => p.update(w, h));
+                particles = particles.filter(p => p.active);
+
+                // Auto inject steady thermal neutron seeds to sustain grid core if it dies out
+                if (particles.length === 0 && Math.random() < 0.03) {
+                    particles.push(new Neutron(20, Math.random() * h, 2.5, (Math.random() - 0.5) * 2, 'thermal', 2));
+                }
+
+                // Interaction of neutrons with Fuel Assembly rods
+                reactorFuelRods.forEach(rod => {
+                    particles.forEach(p => {
+                        if (!p.active) return;
+                        
+                        // Check bounding box intersection with Fuel Rod
+                        if (p.x >= rod.x && p.x <= rod.x + rod.width &&
+                            p.y >= rod.y && p.y <= rod.y + rod.height) {
+                            
+                            // Thermal neutrons trigger fission with 8% probability, fast with 0.5%
+                            const prob = p.speedType === 'thermal' ? 0.08 : 0.005;
+                            if (Math.random() < prob) {
+                                p.active = false;
+                                energyFlashes.push(new EnergyFlash(p.x, p.y, 45));
+
+                                const deltaM = 0.2153;
+                                totalMassDefect += deltaM;
+                                totalEnergyYield += deltaM * 931.5;
+                                updateMetricsHUD();
+
+                                // Emit 2 or 3 fast neutrons upon fission
+                                const ejectsCount = Math.random() > 0.5 ? 3 : 2;
+                                for (let j = 0; j < ejectsCount; j++) {
+                                    const ang = Math.random() * Math.PI * 2;
+                                    particles.push(new Neutron(p.x, p.y, Math.cos(ang) * 4.5, Math.sin(ang) * 4.5, 'fast', 8));
+                                }
+                            }
+                        }
+                    });
+                });
+
+                // Water Moderator slows down fast neutrons
+                particles.forEach(p => {
+                    if (p.speedType === 'fast') {
+                        if (Math.random() < 0.02) { // Drag thermalisation
+                            p.speedType = 'thermal';
+                            p.speedValue = 2;
+                            const angle = Math.atan2(p.vy, p.vx);
+                            p.vx = Math.cos(angle) * 2.2;
+                            p.vy = Math.sin(angle) * 2.2;
+                        }
+                    }
+                });
+
+                // Control Rods slide from ceiling absorbing colliding neutrons
+                const rodHeightLength = h * 0.75 * (controlRodInsertionDepth / 100);
+                const controlRodW = 12;
+
+                particles.forEach(p => {
+                    if (!p.active) return;
+                    reactorFuelRods.forEach(rod => {
+                        const crX = rod.x + rod.width / 2 - controlRodW / 2;
+                        if (p.x >= crX - 1 && p.x <= crX + controlRodW + 1 && p.y <= rodHeightLength) {
+                            p.active = false; // clean capture
+                            energyFlashes.push(new EnergyFlash(p.x, p.y, 20));
+                        }
+                    });
+                });
+
+                energyFlashes.forEach(ef => ef.update());
+                energyFlashes = energyFlashes.filter(ef => ef.alpha > 0);
+
+                // Compute reactor state k-factor
+                let k = 1.0;
+                if (controlRodInsertionDepth > 45) {
+                    k = 1.0 - ((controlRodInsertionDepth - 45) / 100);
+                    setCanvasHUD("SUBCRITICAL CORE", "bg-blue-500 animate-pulse");
+                } else if (controlRodInsertionDepth < 35) {
+                    k = 1.0 + ((35 - controlRodInsertionDepth) / 100);
+                    if (particles.length > 55) {
+                        setCanvasHUD("MELTDOWN HAZARD", "bg-red-500 animate-ping");
+                    } else {
+                        setCanvasHUD("SUPERCRITICAL STATE", "bg-amber-600");
+                    }
+                } else {
+                    k = 1.0;
+                    setCanvasHUD("CRITICAL (STABLE)", "bg-emerald-500 animate-pulse");
+                }
+
+                document.getElementById('system-k-badge').innerText = `k = ${k.toFixed(2)}`;
+
+                // Handle multiplication in runaway states
+                if (k > 1.0 && Math.random() < 0.05 && particles.length < 80) {
+                    particles.push(new Neutron(Math.random() * w, Math.random() * h, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 'fast', 8));
+                }
+
+                if (frameCount % 6 === 0) {
+                    neutronCountHistory.push(particles.length);
+                    neutronCountHistory.shift();
+                }
+            }
+
+            else if (activeTab === 'fusion') {
+                if (fusionAnimationStage === 'moving') {
+                    fusionDeuterium.x += fusionDeuterium.vx;
+                    fusionTritium.x += fusionTritium.vx;
+
+                    const spacing = Math.abs(fusionTritium.x - fusionDeuterium.x);
+                    const barrierDistance = (currentReactionType === 'pb11') ? 65 : 55;
+
+                    if (spacing <= barrierDistance) {
+                        const rx = fusionReactions[currentReactionType];
+                        // Class 12: High temperature gives isotopes sufficient kinetic energy to overcome Coulomb barrier
+                        if (coreTemperature >= rx.requiredTemp) {
+                            fusionAnimationStage = 'merging';
+                            fusionCooldown = 30; // Vibration frames
+                        } else {
+                            fusionAnimationStage = 'bouncing';
+                            // Kinetic energy too low to tunnel; bounce backward
+                            fusionDeuterium.vx = -1.5;
+                            fusionTritium.vx = 1.5;
+                        }
+                    }
+                } else if (fusionAnimationStage === 'bouncing') {
+                    fusionDeuterium.x += fusionDeuterium.vx;
+                    fusionTritium.x += fusionTritium.vx;
+
+                    if (fusionDeuterium.x <= w * 0.25) {
+                        setupFusionExperiment();
+                    }
+                } else if (fusionAnimationStage === 'merging') {
+                    fusionCooldown--;
+                    fusionDeuterium.x += (Math.random() - 0.5) * 3;
+                    fusionTritium.x += (Math.random() - 0.5) * 3;
+
+                    if (fusionCooldown <= 0) {
+                        fusionAnimationStage = 'splitting';
+                        energyFlashes.push(new EnergyFlash(w * 0.5, h * 0.5, 180));
+
+                        const rx = fusionReactions[currentReactionType];
+                        // Accumulate mass defect and energy
+                        totalMassDefect += rx.massDefect;
+                        totalEnergyYield += rx.energyYield;
+                        updateMetricsHUD();
+
+                        fusionProducts = [];
+
+                        if (currentReactionType === 'dt') {
+                            fusionProducts.push(new FusionProductParticle(w * 0.5, h * 0.5, -2.0, -0.4, 'helium4'));
+                            fusionProducts.push(new FusionProductParticle(w * 0.5, h * 0.5, 6.5, 0.1, 'neutron'));
+                        } else if (currentReactionType === 'dd') {
+                            fusionProducts.push(new FusionProductParticle(w * 0.5, h * 0.5, -1.8, -0.5, 'helium3'));
+                            fusionProducts.push(new FusionProductParticle(w * 0.5, h * 0.5, 5.0, 0.2, 'neutron'));
+                        } else if (currentReactionType === 'dhe3') {
+                            fusionProducts.push(new FusionProductParticle(w * 0.5, h * 0.5, -2.2, -0.3, 'helium4'));
+                            fusionProducts.push(new FusionProductParticle(w * 0.5, h * 0.5, 5.5, 0.15, 'proton'));
+                        } else if (currentReactionType === 'pb11') {
+                            const speed = 3.5;
+                            for (let i = 0; i < 3; i++) {
+                                const angle = (i * 120 * Math.PI) / 180;
+                                fusionProducts.push(new FusionProductParticle(w * 0.5, h * 0.5, Math.cos(angle) * speed, Math.sin(angle) * speed * 0.7, 'helium4'));
+                            }
+                        }
+
+                        fusionCooldown = 120; // Flight persistence duration
+                    }
+                } else if (fusionAnimationStage === 'splitting') {
+                    fusionCooldown--;
+                    fusionProducts.forEach(p => p.update());
+
+                    if (fusionCooldown <= 0) {
+                        setupFusionExperiment();
+                    }
+                }
+
+                energyFlashes.forEach(ef => ef.update());
+                energyFlashes = energyFlashes.filter(ef => ef.alpha > 0);
+            }
+        }
+
+        let frameCount = 0;
+        function render() {
+            ctx.fillStyle = '#07070a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            drawGrid();
+
+            if (activeTab === 'fission') {
+                nuclei.forEach(n => n.draw(ctx));
+                particles.forEach(p => p.draw(ctx));
+                fissions.forEach(f => f.draw(ctx));
+                energyFlashes.forEach(ef => ef.draw(ctx));
+            }
+
+            else if (activeTab === 'reactor') {
+                drawReactorBubbles();
+
+                // Draw solid reactor columns
+                reactorFuelRods.forEach(rod => {
+                    ctx.save();
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = 'rgba(245, 158, 11, 0.25)';
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 1;
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.06)';
+                    ctx.beginPath();
+                    ctx.roundRect(rod.x, rod.y, rod.width, rod.height, 4);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Structural hatch indicators
+                    ctx.strokeStyle = 'rgba(245, 158, 11, 0.12)';
+                    for (let y = rod.y + 10; y < rod.y + rod.height; y += 15) {
+                        ctx.beginPath();
+                        ctx.moveTo(rod.x, y);
+                        ctx.lineTo(rod.x + rod.width, y + 4);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                });
+
+                // Draw physical Control Rod hangers
+                const rodHeightLength = canvas.height * 0.75 * (controlRodInsertionDepth / 100);
+                const controlRodW = 12;
+
+                reactorFuelRods.forEach(rod => {
+                    const crX = rod.x + rod.width / 2 - controlRodW / 2;
+                    ctx.save();
+                    ctx.shadowBlur = 6;
+                    ctx.shadowColor = 'rgba(75, 85, 99, 0.4)';
+                    ctx.fillStyle = '#6b7280';
+                    ctx.strokeStyle = '#374151';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.roundRect(crX, 0, controlRodW, rodHeightLength, [0, 0, 3, 3]);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Grip lines on the rods
+                    ctx.strokeStyle = '#4b5563';
+                    for (let ry = 8; ry < rodHeightLength - 4; ry += 12) {
+                        ctx.beginPath();
+                        ctx.moveTo(crX + 2, ry);
+                        ctx.lineTo(crX + controlRodW - 2, ry);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                });
+
+                particles.forEach(p => p.draw(ctx));
+                energyFlashes.forEach(ef => ef.draw(ctx));
+            }
+
+            else if (activeTab === 'fusion') {
+                energyFlashes.forEach(ef => ef.draw(ctx));
+
+                if (fusionAnimationStage !== 'splitting') {
+                    fusionDeuterium.draw(ctx);
+                    fusionTritium.draw(ctx);
+                } else {
+                    // Draw dynamic reaction products
+                    fusionProducts.forEach(p => p.draw(ctx));
+                }
+
+                // Show thermal glow overlay inside chamber as Temperature increases
+                if (coreTemperature > 0) {
+                    ctx.save();
+                    ctx.fillStyle = `rgba(239, 68, 68, ${0.0004 * coreTemperature})`;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.restore();
+                }
+            }
+
+            // Sync visual counts
+            document.getElementById('active-particle-count').innerText = 
+                activeTab === 'fusion' ? (fusionAnimationStage === 'splitting' ? fusionProducts.length : 0) : particles.length;
+        }
+
+        // Draw structural engineering background grid lines
+        function drawGrid() {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
+            ctx.lineWidth = 1;
+            const size = 30;
+            for (let x = 0; x < canvas.width; x += size) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += size) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Draw boiling/moderator water bubbles
+        function drawReactorBubbles() {
+            ctx.save();
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.03)';
+            for (let i = 0; i < 10; i++) {
+                const bx = (Math.sin(frameCount * 0.006 + i) * 0.5 + 0.5) * canvas.width;
+                const by = ((frameCount * 0.35 + i * 60) % canvas.height);
+                ctx.beginPath();
+                ctx.arc(bx, canvas.height - by, 2 + (i % 2), 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function updateMetricsHUD() {
+            document.getElementById('metric-mass-defect').innerHTML = `${totalMassDefect.toFixed(5)} <span class="text-[9px] text-zinc-400">u</span>`;
+            document.getElementById('metric-energy-yield').innerHTML = `${totalEnergyYield.toFixed(2)} <span class="text-[9px] text-zinc-400">MeV</span>`;
+        }
+
+        function setCanvasHUD(msg, className) {
+            const ind = document.getElementById('canvas-status-indicator');
+            ind.className = `w-2 h-2 rounded-full ${className}`;
+            document.getElementById('canvas-status-text').innerText = msg;
+        }
+
+        function drawReactorMonitorChart() {
+            if (!chartCanvas || !chartCtx) return;
+            const w = chartCanvas.width = chartCanvas.parentElement.clientWidth;
+            const h = chartCanvas.height = chartCanvas.parentElement.clientHeight;
+
+            chartCtx.fillStyle = '#07070a';
+            chartCtx.fillRect(0, 0, w, h);
+
+            // Draw center baseline
+            chartCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+            chartCtx.lineWidth = 1;
+            chartCtx.beginPath();
+            chartCtx.moveTo(0, h * 0.5);
+            chartCtx.lineTo(w, h * 0.5);
+            chartCtx.stroke();
+
+            chartCtx.strokeStyle = '#22d3ee'; // Cyan graph line
+            chartCtx.lineWidth = 1.5;
+            chartCtx.beginPath();
+
+            const stepX = w / (neutronCountHistory.length - 1);
+            const peakVal = Math.max(25, ...neutronCountHistory);
+
+            neutronCountHistory.forEach((val, index) => {
+                const cx = index * stepX;
+                const cy = h - (val / peakVal) * (h - 8) - 4;
+                if (index === 0) chartCtx.moveTo(cx, cy);
+                else chartCtx.lineTo(cx, cy);
+            });
+            chartCtx.stroke();
+        }
+
+        // Main game cycle loop
+        function mainLoop() {
+            frameCount++;
+            updatePhysics();
+            render();
+            if (activeTab === 'reactor') {
+                drawReactorMonitorChart();
+            }
+            requestAnimationFrame(mainLoop);
+        }
+
+        window.onload = function() {
+            initViewport();
+            updateFusionUIHints(); // Initialize dynamic custom fusion states
+            mainLoop();
+        };
+    </script>
+</body>
+</html>
